@@ -1,5 +1,5 @@
 import { kv } from '@/lib/kv-wrapper';
-import type { Comment } from './types';
+import type { Comment, Subject } from './types';
 import { REPORT_THRESHOLD } from '@/lib/constants';
 
 // -------------------------------
@@ -241,4 +241,18 @@ export async function hasFpReported(fp: string, commentId: string): Promise<bool
 // Remember that fingerprint has reported a comment
 export async function rememberFpReport(fp: string, commentId: string): Promise<void> {
   await kv.set(`fp-report:${fp}:${commentId}`, true);
+}
+
+// -------------------------------
+// Subject Persistence
+// -------------------------------
+
+// Retrieves the list of all known subjects stored in KV.
+export async function getKnownSubjects(): Promise<Subject[]> {
+  return (await kv.get<Subject[]>('known_subjects')) || [];
+}
+
+// Overwrites the list of known subjects in KV.
+export async function saveKnownSubjects(subjects: Subject[]): Promise<void> {
+  await kv.set('known_subjects', subjects);
 }
