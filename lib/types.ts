@@ -26,6 +26,7 @@ export interface Subject {
   course_start: string; // e.g., "2025-07-21"
   course_end: string; // e.g., "2025-12-31"
   commissions: Commission[];
+  isHistorical?: boolean; // New flag to indicate if data is from historical cache
 }
 
 export interface ApiResponse {
