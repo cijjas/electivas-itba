@@ -2,6 +2,14 @@ import { kv } from '@/lib/kv-wrapper';
 import type { Comment, Subject } from './types';
 import { REPORT_THRESHOLD } from '@/lib/constants';
 
+interface SubjectStats {
+  likes: number;
+  dislikes: number;
+  commentCount: number;
+  totalVotes: number;
+  aprobacion: number;
+}
+
 // -------------------------------
 // Logic
 // -------------------------------
@@ -13,6 +21,52 @@ export async function getSubjectLikes(
   const likes = (await kv.get<number>(`subject:${subjectId}:likes`)) || 0;
   const dislikes = (await kv.get<number>(`subject:${subjectId}:dislikes`)) || 0;
   return { likes, dislikes };
+}
+
+export async function getSubjectsStats(
+  subjectIds: string[],
+): Promise<Map<string, SubjectStats>> {
+  const keys = subjectIds.flatMap(subjectId => [
+    `subject:${subjectId}:likes`,
+    `subject:${subjectId}:dislikes`,
+    `subject:${subjectId}:visibleCommentCount`,
+  ]);
+  const values = await kv.mget<number>(keys);
+  const stats = new Map<string, SubjectStats>();
+  const missingCommentCounts: Array<Promise<void>> = [];
+
+  subjectIds.forEach((subjectId, index) => {
+    const offset = index * 3;
+    const likes = values[offset] ?? 0;
+    const dislikes = values[offset + 1] ?? 0;
+    const storedCommentCount = values[offset + 2];
+    const commentCount = storedCommentCount ?? 0;
+    const totalVotes = likes + dislikes;
+
+    stats.set(subjectId, {
+      likes,
+      dislikes,
+      commentCount,
+      totalVotes,
+      aprobacion: totalVotes > 0 ? Math.round((likes / totalVotes) * 100) : 0,
+    });
+
+    if (storedCommentCount === null) {
+      missingCommentCounts.push(
+        getVisibleCommentCount(subjectId).then(healedCount => {
+          const existing = stats.get(subjectId);
+          if (!existing) return;
+          stats.set(subjectId, {
+            ...existing,
+            commentCount: healedCount,
+          });
+        }),
+      );
+    }
+  });
+
+  await Promise.all(missingCommentCounts);
+  return stats;
 }
 
 // Increments the like count for a subject by 1.
@@ -140,9 +194,17 @@ export async function reportSubjectComment(
 export async function getVisibleCommentCount(
   subjectId: string,
 ): Promise<number> {
-  return (
-    (await kv.get<number>(`subject:${subjectId}:visibleCommentCount`)) || 0
+  const storedCount = await kv.get<number>(
+    `subject:${subjectId}:visibleCommentCount`,
   );
+  if (storedCount !== null) {
+    return storedCount;
+  }
+
+  const comments = await getSubjectComments(subjectId);
+  const visibleCount = comments.filter(comment => !comment.hidden).length;
+  await kv.set(`subject:${subjectId}:visibleCommentCount`, visibleCount);
+  return visibleCount;
 }
 
 // -------------------------------
@@ -241,6 +303,32 @@ export async function hasFpReported(fp: string, commentId: string): Promise<bool
 // Remember that fingerprint has reported a comment
 export async function rememberFpReport(fp: string, commentId: string): Promise<void> {
   await kv.set(`fp-report:${fp}:${commentId}`, true);
+}
+
+export async function getCommentsReportStatus(
+  commentIds: string[],
+  fingerprint: string | null,
+  ip: string | null,
+): Promise<Array<{ id: string; reported: boolean }>> {
+  if (commentIds.length === 0) {
+    return [];
+  }
+
+  const keys = fingerprint
+    ? commentIds.map(commentId => `fp-report:${fingerprint}:${commentId}`)
+    : ip
+      ? commentIds.map(commentId => `ip-report:${ip}:${commentId}`)
+      : [];
+
+  if (keys.length === 0) {
+    return commentIds.map(id => ({ id, reported: false }));
+  }
+
+  const values = await kv.mget<boolean>(keys);
+  return commentIds.map((id, index) => ({
+    id,
+    reported: values[index] === true,
+  }));
 }
 
 // -------------------------------

@@ -1,6 +1,13 @@
 // app/electivas/[subject_id]/page.tsx
-import { getSubjectById } from '@/lib/data';
-import { getSubjectLikes, getSubjectComments, hasIpVoted, hasFpVoted, hasIpReported, hasFpReported } from '@/lib/kv';
+import { getElectivas } from '@/lib/data';
+import {
+  getCommentsReportStatus,
+  getSubjectComments,
+  getSubjectLikes,
+  getSubjectsStats,
+  hasFpVoted,
+  hasIpVoted,
+} from '@/lib/kv';
 import SubjectDetailsClient from '@/components/subject-details-client';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
@@ -11,7 +18,18 @@ import { redirect } from 'next/navigation';
 import BlockCheckWrapper from '@/components/block-check-wrapper';
 
 interface SubjectPageProps {
-  params: { subject_id: string };
+  params: Promise<{ subject_id: string }>;
+}
+
+function pickRandomItems<T>(items: T[], count: number): T[] {
+  const shuffled = [...items];
+
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+
+  return shuffled.slice(0, count);
 }
 
 export default async function SubjectPage(props: SubjectPageProps) {
@@ -25,17 +43,30 @@ export default async function SubjectPage(props: SubjectPageProps) {
   const ip = headersList.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 
            headersList.get('x-real-ip') ?? 
            null;
+  const clientCookieIp = cookieStore.get('client_ip')?.value ?? null;
   
   const fingerprint = cookieStore.get('fp')?.value ?? null;
   
-  if (ip && (await isIpBlocked(ip))) {
+  const [ipBlocked, fingerprintBlocked] = await Promise.all([
+    ip ? isIpBlocked(ip) : Promise.resolve(false),
+    fingerprint ? isFingerprintBlocked(fingerprint) : Promise.resolve(false),
+  ]);
+
+  if (ipBlocked) {
     redirect('/blocked');
   }
-  if (fingerprint && (await isFingerprintBlocked(fingerprint))) {
+  if (fingerprintBlocked) {
     redirect('/blocked');
   }
 
-  const subject = await getSubjectById(subjectId);
+  const [electivas, { likes, dislikes }, allComments, fpVote, ipVote] = await Promise.all([
+    getElectivas(),
+    getSubjectLikes(subjectId),
+    getSubjectComments(subjectId),
+    fingerprint ? hasFpVoted(fingerprint, subjectId) : Promise.resolve(null),
+    ip ? hasIpVoted(ip, subjectId) : Promise.resolve(null),
+  ]);
+  const subject = electivas.find(candidate => candidate.subject_id === subjectId);
 
   if (!subject) {
     return (
@@ -53,42 +84,54 @@ export default async function SubjectPage(props: SubjectPageProps) {
     );
   }
 
-  const { likes, dislikes } = await getSubjectLikes(subjectId);
-  const allComments = await getSubjectComments(subjectId);
+  const recommendationCandidates = electivas.filter(
+    candidate => candidate.subject_id !== subjectId && !candidate.isHistorical,
+  );
+  const sampledRecommendationCandidates = pickRandomItems(
+    recommendationCandidates,
+    24,
+  );
+
+  const recommendationStats = await getSubjectsStats(
+    sampledRecommendationCandidates.map(candidate => candidate.subject_id),
+  );
+  const recommendationsWithStats = sampledRecommendationCandidates.map(candidate => ({
+    ...candidate,
+    ...(recommendationStats.get(candidate.subject_id) ?? {
+      likes: 0,
+      dislikes: 0,
+      commentCount: 0,
+      aprobacion: 0,
+      totalVotes: 0,
+    }),
+  }));
+  const recommendedSubjects = recommendationsWithStats
+    .filter(candidate => candidate.commentCount > 0)
+    .sort((a, b) => b.commentCount - a.commentCount || a.name.localeCompare(b.name))
+    .slice(0, 8);
   
   const cookieVote = cookieStore.get(`voted_subject_${subjectId}`)?.value as 'like' | 'dislike' | undefined;
-  const ipVote = ip ? await hasIpVoted(ip, subjectId) : null;
-  const fpVote = fingerprint ? await hasFpVoted(fingerprint, subjectId) : null;
-  
-  const userVote = (fpVote || cookieVote || undefined) as 'like' | 'dislike' | undefined;
+  const userVote = (fpVote || ipVote || cookieVote || undefined) as 'like' | 'dislike' | undefined;
 
   const likedComments = allComments.map(c => ({
     id: c.id,
     liked: !!cookieStore.get(`voted_comment_${c.id}`)?.value,
   }));
 
-  // Check report status for each comment
-  const reportedComments = await Promise.all(
-    allComments.map(async (c) => {
-      // Primary check: fingerprint (device-level)
-      const fpReported = fingerprint ? await hasFpReported(fingerprint, c.id) : false;
-      // Fallback check: IP (for users without fingerprint)
-      const ipReported = !fingerprint && ip ? await hasIpReported(ip, c.id) : false;
-      
-      return {
-        id: c.id,
-        reported: fpReported || ipReported,
-      };
-    })
+  const reportedComments = await getCommentsReportStatus(
+    allComments.map(comment => comment.id),
+    fingerprint,
+    ip,
   );
 
   return (
     <BlockCheckWrapper>
-      <div className='container mx-auto p-4'>
+      <div className='dotted-canvas min-h-screen'>
+        <div className='container mx-auto p-4'>
         <Link href='/' legacyBehavior>
           <Button
             variant='ghost'
-            className='mb-6 text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+            className='mb-6 bg-white/75 text-muted-foreground shadow-sm backdrop-blur hover:bg-white hover:text-accent-foreground'
           >
             <ArrowLeft className='mr-2 h-4 w-4' /> Volver a Electivas
           </Button>
@@ -101,7 +144,13 @@ export default async function SubjectPage(props: SubjectPageProps) {
           userVoteStatus={userVote}
           likedCommentsStatus={likedComments}
           reportedCommentsStatus={reportedComments}
+          recommendedSubjects={recommendedSubjects}
+          currentUserIdentity={{
+            ip: clientCookieIp ?? ip,
+            fingerprint,
+          }}
         />
+        </div>
       </div>
     </BlockCheckWrapper>
   );

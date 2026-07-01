@@ -8,6 +8,30 @@ let allSubjectsData: ApiResponse | null = null;
 let lastFetchTimestamp = 0;
 const CACHE_DURATION = 3600 * 1000; // 1 hour in milliseconds
 
+function shouldSaveKnownSubjects(
+  storedElectivas: Subject[],
+  mergedSubjects: Subject[],
+): boolean {
+  if (storedElectivas.length !== mergedSubjects.length) {
+    return true;
+  }
+
+  const storedById = new Map(
+    storedElectivas.map(subject => [subject.subject_id, subject]),
+  );
+
+  return mergedSubjects.some(subject => {
+    const stored = storedById.get(subject.subject_id);
+    return (
+      !stored ||
+      stored.name !== subject.name ||
+      stored.credits !== subject.credits ||
+      stored.section !== subject.section ||
+      stored.isHistorical !== subject.isHistorical
+    );
+  });
+}
+
 // Fetches all subject data from the CEITBA scheduler API.
 // Uses in-memory caching to avoid repeated requests within a 1-hour window.
 // Throws an error if the API request fails.
@@ -71,7 +95,10 @@ export async function getElectivas(): Promise<Subject[]> {
   const mergedSubjects = Array.from(subjectsMap.values());
 
   // 4. Save updated list back to Redis
-  if (mergedSubjects.length > 0) {
+  if (
+    mergedSubjects.length > 0 &&
+    shouldSaveKnownSubjects(storedElectivas, mergedSubjects)
+  ) {
     try {
       // Fire and forget-ish, but awaiting to be safe in serverless
       await saveKnownSubjects(mergedSubjects);

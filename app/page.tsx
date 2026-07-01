@@ -1,6 +1,6 @@
 export const dynamic = 'force-dynamic';
 import { getElectivas } from '@/lib/data';
-import { getSubjectLikes, getSubjectComments } from '@/lib/kv';
+import { getSubjectsStats } from '@/lib/kv';
 import { Github } from 'lucide-react';
 import { cookies, headers } from 'next/headers';
 import { isIpBlocked, isFingerprintBlocked } from '@/lib/admin-utils';
@@ -23,42 +23,44 @@ export default async function HomePage() {
   const fingerprint = cookieStore.get('fp')?.value ?? null;
 
   // Check if user is blocked (early exit to avoid unnecessary DB calls)
-  if (ip && (await isIpBlocked(ip))) {
+  const [ipBlocked, fingerprintBlocked] = await Promise.all([
+    ip ? isIpBlocked(ip) : Promise.resolve(false),
+    fingerprint ? isFingerprintBlocked(fingerprint) : Promise.resolve(false),
+  ]);
+
+  if (ipBlocked) {
     redirect('/blocked');
   }
-  if (fingerprint && (await isFingerprintBlocked(fingerprint))) {
+  if (fingerprintBlocked) {
     redirect('/blocked');
   }
 
   // ONLY AFTER confirming user is not blocked, fetch data
   const electivas = await getElectivas();
-
-  // Fetch likes, dislikes, and comment counts for all electives in parallel
-  const electivasWithStats = await Promise.all(
-    electivas.map(async subject => {
-      const { likes, dislikes } = await getSubjectLikes(subject.subject_id);
-      const comments = await getSubjectComments(subject.subject_id);
-
-      const totalVotes = likes + dislikes;
-      const aprobacion =
-        totalVotes > 0 ? Math.round((likes / totalVotes) * 100) : 0;
-
-      return {
-        ...subject,
-        likes,
-        dislikes,
-        commentCount: comments.filter(comment => !comment.hidden).length,
-        aprobacion,
-        totalVotes,
-      };
-    }),
+  const statsBySubject = await getSubjectsStats(
+    electivas.map(subject => subject.subject_id),
   );
+
+  const electivasWithStats = electivas.map(subject => {
+    const stats = statsBySubject.get(subject.subject_id) ?? {
+      likes: 0,
+      dislikes: 0,
+      commentCount: 0,
+      aprobacion: 0,
+      totalVotes: 0,
+    };
+
+    return {
+      ...subject,
+      ...stats,
+    };
+  });
 
   return (
     <BlockCheckWrapper>
-      <div className='bg-slate-50 min-h-screen'>
+      <div className='dotted-canvas min-h-screen'>
         <div className='container mx-auto px-4 py-12'>
-          <header className='text-center mb-12 border-b pb-8'>
+          <header className='mb-12 rounded-lg border border-slate-300 bg-white/90 p-6 text-center shadow-md ring-1 ring-white/60 backdrop-blur sm:p-8'>
             <h1 className='text-5xl font-extrabold tracking-tight text-gray-800 flex items-center justify-center'>
               Rating Electivas ITBA
             </h1>
@@ -96,7 +98,7 @@ export default async function HomePage() {
 
           <HomeTabs subjects={electivasWithStats} />
 
-          <footer className='text-center mt-20 pt-8 border-t'>
+          <footer className='mt-20 rounded-lg border border-slate-300 bg-white/80 px-4 py-6 text-center shadow-sm ring-1 ring-white/60 backdrop-blur'>
             <a
               href='https://github.com/cijjas/electivas-itba'
               target='_blank'

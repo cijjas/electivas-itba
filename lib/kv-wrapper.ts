@@ -29,6 +29,20 @@ export const kv = {
     }
   },
 
+  async mget<T>(keys: string[]): Promise<Array<T | null>> {
+    if (keys.length === 0) {
+      return [];
+    }
+
+    if (redisClient) {
+      const values = await redisClient.mget(...keys);
+      return values.map(value => (value ? (JSON.parse(value) as T) : null));
+    }
+
+    const values = await vercelKv.mget(...keys);
+    return values as Array<T | null>;
+  },
+
   async incr(key: string): Promise<number> {
     return redisClient ? redisClient.incr(key) : vercelKv.incr(key);
   },

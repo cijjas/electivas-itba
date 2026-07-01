@@ -50,7 +50,7 @@ interface ElectivesListProps {
 export function ElectivesList({ subjects }: ElectivesListProps) {
     const [searchTerm, setSearchTerm] = useState('');
     const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
-    const [sortBy, setSortBy] = useState<SortOption>('alpha');
+    const [sortBy, setSortBy] = useState<SortOption>('comments');
     const [filterStatus, setFilterStatus] = useState<FilterOption>('active');
 
     // Check if there are any historical subjects to determine if we should show the filter
@@ -92,7 +92,7 @@ export function ElectivesList({ subjects }: ElectivesListProps) {
                 case 'dislikes':
                     return b.dislikes - a.dislikes;
                 case 'comments':
-                    return b.commentCount - a.commentCount;
+                    return b.commentCount - a.commentCount || a.name.localeCompare(b.name);
                 case 'credits_high':
                     return b.credits - a.credits;
                 case 'credits_low':
@@ -132,7 +132,7 @@ export function ElectivesList({ subjects }: ElectivesListProps) {
                     >
                         <a className='block rounded-lg'>
                             <Card
-                                className={`h-full flex flex-col justify-between rounded-lg overflow-hidden border shadow-sm transition-all duration-200 hover:border-gray-400 hover:shadow-md ${subject.isHistorical ? 'opacity-75 bg-slate-50' : ''
+                                className={`h-full flex flex-col justify-between rounded-lg overflow-hidden border border-slate-300 bg-[#fffefa]/95 shadow-md ring-1 ring-white/60 transition-all duration-200 hover:border-slate-400 hover:shadow-lg ${subject.isHistorical ? 'opacity-75 bg-slate-50/95' : ''
                                     }`}
                             >
                                 <div>
@@ -166,7 +166,7 @@ export function ElectivesList({ subjects }: ElectivesListProps) {
                                         </div>
                                     </CardContent>
                                 </div>
-                                <CardFooter className='flex flex-col gap-3 bg-gray-50/50 p-4 border-t'>
+                                <CardFooter className='flex flex-col gap-3 bg-gray-50/70 p-4 border-t border-slate-300'>
                                     <div className='flex items-center justify-between w-full'>
                                         <div className='flex gap-4'>
                                             <div

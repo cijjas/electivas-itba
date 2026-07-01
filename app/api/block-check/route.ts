@@ -3,7 +3,11 @@ import { isIpBlocked, isFingerprintBlocked } from '@/lib/admin-utils';
 
 export async function POST(request: NextRequest) {
   try {
-    const { ip, fingerprint } = await request.json();
+    const { fingerprint } = await request.json();
+    const ip =
+      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+      request.headers.get('x-real-ip') ??
+      null;
 
     // Check if either IP or fingerprint is blocked
     const [ipBlocked, fingerprintBlocked] = await Promise.all([

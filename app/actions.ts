@@ -1,6 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { v4 as uuidv4 } from 'uuid';
 import {
   incrementSubjectLikes,
@@ -31,8 +31,19 @@ import { COMMENT_MAX_LENGTH, COMMENT_MIN_LENGTH, COMMENTS_PER_SUBJECT_LIMIT, COM
 import { isIpBlocked, isFingerprintBlocked } from '@/lib/admin-utils';
 import { reportSubjectComment } from '@/lib/kv';
 import { redirect } from 'next/navigation';
+import {
+  canAddCommentForIdentity,
+  getCurrentSubjectVote,
+  getIpFromHeaders,
+  hasAlreadyReported,
+} from '@/lib/abuse-policy';
 
 const ONE_YEAR_IN_SECONDS = 365 * 24 * 60 * 60;
+
+async function getRequestIp(): Promise<string | null> {
+  const headersList = await headers();
+  return getIpFromHeaders(headersList);
+}
 
 /**
  * Handles voting (like or dislike) for a subject.
@@ -44,7 +55,9 @@ export async function handleVote(
   voteType: 'like' | 'dislike',
   meta: { ip?: string | null; fp?: string | null } = {},
 ) {
-  const { ip, fp } = meta;
+  const ip = await getRequestIp();
+  const cookieStore = await cookies();
+  const fp = cookieStore.get('fp')?.value ?? meta.fp ?? null;
   
   // Check if user is blocked
   if (ip && (await isIpBlocked(ip))) {
@@ -54,18 +67,22 @@ export async function handleVote(
     redirect('/blocked');
   }
   
-  const cookieStore = await cookies();
   const voteCookieName = `voted_subject_${subjectId}`;
 
   // Get current vote status from all sources
   const cookieVote = cookieStore.get(voteCookieName)?.value as 'like' | 'dislike' | undefined;
-  const ipVote = ip ? await hasIpVoted(ip, subjectId) : null;
   const fpVote = fp ? await hasFpVoted(fp, subjectId) : null;
+  const ipVote = !fp && ip ? await hasIpVoted(ip, subjectId) : null;
   
   // Primary protection: fingerprint (device-level)
   // Secondary protection: cookie (session-level)
-  // IP is only used for tracking, not blocking (shared network friendly)
-  const currentVote = fpVote || cookieVote || undefined;
+  // IP is only a fallback when fingerprint is unavailable (shared network friendly)
+  const currentVote = getCurrentSubjectVote({
+    fingerprintVote: fpVote,
+    cookieVote,
+    ipVote,
+    hasFingerprint: !!fp,
+  });
 
   let message = '';
 
@@ -133,7 +150,9 @@ export async function handleAddComment(
   formData: FormData,
   meta: { ip?: string | null; fp?: string | null } = {},
 ) {
-  const { ip, fp } = meta;
+  const ip = await getRequestIp();
+  const cookieStore = await cookies();
+  const fp = cookieStore.get('fp')?.value ?? meta.fp ?? null;
 
   // Check if user is blocked
   if (ip && (await isIpBlocked(ip))) {
@@ -145,12 +164,19 @@ export async function handleAddComment(
 
   // Rate limiting: Primary check is fingerprint (device-level protection)
   // This allows multiple students on same university WiFi to comment
-  if (fp && (await fpCommentCountForSubject(fp, subjectId)) >= COMMENTS_PER_SUBJECT_LIMIT) {
-    return { error: 'Máximo alcanzado.' };
-  }
-  
-  // Fallback: If no fingerprint available, check IP with higher limit (shared networks)
-  if (!fp && ip && (await ipCommentCountForSubject(ip, subjectId)) >= COMMENTS_PER_SUBJECT_IP_LIMIT) {
+  const fingerprintCount = fp ? await fpCommentCountForSubject(fp, subjectId) : 0;
+  const ipCount = ip ? await ipCommentCountForSubject(ip, subjectId) : 0;
+
+  if (
+    !canAddCommentForIdentity({
+      fingerprint: fp,
+      fingerprintCount,
+      fingerprintLimit: COMMENTS_PER_SUBJECT_LIMIT,
+      ip,
+      ipCount,
+      ipLimit: COMMENTS_PER_SUBJECT_IP_LIMIT,
+    })
+  ) {
     return { error: 'Máximo alcanzado.' };
   }
 
@@ -230,7 +256,9 @@ export async function reportComment(
   commentId: string,
   meta: { ip?: string | null; fp?: string | null } = {}
 ) {
-  const { ip, fp } = meta;
+  const ip = await getRequestIp();
+  const cookieStore = await cookies();
+  const fp = cookieStore.get('fp')?.value ?? meta.fp ?? null;
 
   // Check if user is blocked
   if (ip && (await isIpBlocked(ip))) {
@@ -242,15 +270,9 @@ export async function reportComment(
 
   // Check if user has already reported this comment
   // Primary check: fingerprint (device-level)
-  if (fp && (await hasFpReported(fp, commentId))) {
-    return {
-      success: false,
-      message: 'Ya reportaste este comentario.',
-    };
-  }
-
-  // Fallback check: IP (for users without fingerprint)
-  if (!fp && ip && (await hasIpReported(ip, commentId))) {
+  const fingerprintReported = fp ? await hasFpReported(fp, commentId) : false;
+  const ipReported = ip ? await hasIpReported(ip, commentId) : false;
+  if (hasAlreadyReported({ fingerprintReported, ipReported })) {
     return {
       success: false,
       message: 'Ya reportaste este comentario.',
@@ -274,4 +296,3 @@ export async function reportComment(
       : 'Reportado, gracias.',
   };
 }
-

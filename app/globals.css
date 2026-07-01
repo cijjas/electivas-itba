@@ -2,13 +2,28 @@
 @tailwind components;
 @tailwind utilities;
 
+html {
+  overscroll-behavior: none;
+}
+
 body {
   font-family: Arial, Helvetica, sans-serif;
+  overscroll-behavior: none;
 }
 
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+
+  .dotted-canvas {
+    background-color: #f5f7fb;
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      rgba(15, 23, 42, 0.14) 1px,
+      transparent 0
+    );
+    background-size: 18px 18px;
   }
 }
 

@@ -9,6 +9,7 @@ import {
   isFingerprintBlocked
 } from '@/lib/admin-utils';
 import { getSubjectComments } from '@/lib/kv';
+import type { Comment } from '@/lib/types';
 
 
 
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
         if (!subjectId) return NextResponse.json({ error: 'Subject ID required' }, { status: 400 });
         const comments = await getSubjectComments(subjectId);
         // Return comments with tracking data (if available)
-        const commentsWithTracking = comments.map((comment: any) => ({
+        const commentsWithTracking = comments.map((comment: Comment) => ({
           id: comment.id,
           text: comment.text.substring(0, 100) + (comment.text.length > 100 ? '...' : ''), // Truncate for preview
           timestamp: comment.timestamp,
