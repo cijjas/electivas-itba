@@ -3,17 +3,7 @@
 import { useTransition, useOptimistic, useRef, useState, useEffect } from 'react';
 import Link from 'next/link';
 import type { Subject, Comment } from '@/lib/types';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { ThumbsUp, ThumbsDown, Send, ShieldAlert, MessageCircle } from 'lucide-react';
+import { Approval } from './approval';
 import {
   handleVote,
   handleAddComment,
@@ -336,246 +326,213 @@ export default function SubjectDetailsClient({
   // -------------------------------------------
   // Render
   // -------------------------------------------
-  return (
-    <div className='mx-auto grid w-full max-w-7xl gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]'>
-      <section className='min-w-0 space-y-4'>
-        <Card className='sticky top-4 z-20 overflow-hidden rounded-lg border border-slate-300 bg-white/95 shadow-md backdrop-blur'>
-          <CardHeader className='bg-white/90 pb-0'>
-            <div className='flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between'>
-              <div>
-                <CardTitle className='text-2xl font-semibold tracking-tight'>
-                  {subject.name}
-                </CardTitle>
-                <CardDescription>
-                  Código: {subject.subject_id} • Créditos: {subject.credits}
-                </CardDescription>
-              </div>
+  const totalVotes = optimisticLikes + optimisticDislikes;
+  const aprobacion = totalVotes > 0 ? Math.round((optimisticLikes / totalVotes) * 100) : 0;
 
-              <div
-                className='flex shrink-0 items-center overflow-hidden rounded-full border border-slate-300 bg-white shadow-sm'
-                aria-label='Votar materia'
+  const voteButtonClass = (active: boolean, tone: 'positive' | 'negative') =>
+    `inline-flex h-10 items-center gap-2 rounded-md border px-4 text-sm font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+      active
+        ? tone === 'positive'
+          ? 'border-positive bg-positive text-white'
+          : 'border-negative bg-negative text-white'
+        : 'border-input bg-background text-foreground hover:bg-muted'
+    }`;
+
+  const tabClass = (active: boolean) =>
+    `-mb-px border-b-2 pb-3 text-sm font-medium transition-colors ${
+      active
+        ? 'border-foreground text-foreground'
+        : 'border-transparent text-muted-foreground hover:text-foreground'
+    }`;
+
+  return (
+    <div className='grid w-full gap-12 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-16'>
+      <section className='min-w-0'>
+        <header>
+          <h1 className='text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-4xl'>
+            {subject.name}
+          </h1>
+          <dl className='mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm'>
+            <div className='flex gap-2'>
+              <dt className='text-muted-foreground'>Código</dt>
+              <dd className='tabular-nums text-foreground'>{subject.subject_id}</dd>
+            </div>
+            <div className='flex gap-2'>
+              <dt className='text-muted-foreground'>Créditos</dt>
+              <dd className='tabular-nums text-foreground'>{subject.credits}</dd>
+            </div>
+            <div className='flex gap-2'>
+              <dt className='text-muted-foreground'>Sección</dt>
+              <dd className='text-foreground'>{subject.section}</dd>
+            </div>
+          </dl>
+        </header>
+
+        <div className='mt-8 flex flex-col gap-5 rounded-md border border-border p-5 sm:flex-row sm:items-center sm:justify-between'>
+          <div>
+            <p className='text-sm font-medium text-foreground'>¿La recomendarías?</p>
+            <div className='mt-3 flex gap-2' role='group' aria-label='Votar materia'>
+              <button
+                type='button'
+                onClick={() => onVote('like')}
+                disabled={isPending}
+                aria-pressed={optimisticVote === 'like'}
+                className={voteButtonClass(optimisticVote === 'like', 'positive')}
               >
-                <span className='min-w-9 px-3 text-right text-sm font-medium text-slate-700'>
+                Sí
+                <span className={optimisticVote === 'like' ? 'text-white/80' : 'text-muted-foreground'}>
                   {optimisticLikes}
                 </span>
-                <button
-                  type='button'
-                  onClick={() => onVote('like')}
-                  disabled={isPending}
-                  aria-label='Me gusta'
-                  aria-pressed={optimisticVote === 'like'}
-                  className={`flex h-9 w-9 items-center justify-center transition-colors hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-60 ${
-                    optimisticVote === 'like'
-                      ? 'text-green-600'
-                      : 'text-muted-foreground'
-                  }`}
-                >
-                  <ThumbsUp
-                    className='h-4 w-4'
-                    fill={optimisticVote === 'like' ? 'currentColor' : 'none'}
-                  />
-                </button>
-                <div className='h-5 w-px bg-border' />
-                <button
-                  type='button'
-                  onClick={() => onVote('dislike')}
-                  disabled={isPending}
-                  aria-label='No me gusta'
-                  aria-pressed={optimisticVote === 'dislike'}
-                  className={`flex h-9 w-9 items-center justify-center transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 ${
-                    optimisticVote === 'dislike'
-                      ? 'text-red-600'
-                      : 'text-muted-foreground'
-                  }`}
-                >
-                  <ThumbsDown
-                    className='h-4 w-4'
-                    fill={optimisticVote === 'dislike' ? 'currentColor' : 'none'}
-                  />
-                </button>
-                <span className='min-w-9 px-3 text-sm font-medium text-slate-700'>
+              </button>
+              <button
+                type='button'
+                onClick={() => onVote('dislike')}
+                disabled={isPending}
+                aria-pressed={optimisticVote === 'dislike'}
+                className={voteButtonClass(optimisticVote === 'dislike', 'negative')}
+              >
+                No
+                <span className={optimisticVote === 'dislike' ? 'text-white/80' : 'text-muted-foreground'}>
                   {optimisticDislikes}
                 </span>
-              </div>
+              </button>
             </div>
+          </div>
+          <div className='w-full sm:w-56'>
+            <p className='mb-2 text-xs font-medium text-muted-foreground'>Aprobación</p>
+            <Approval aprobacion={aprobacion} totalVotes={totalVotes} />
+          </div>
+        </div>
 
-            <div className='mt-4 flex border-t border-slate-300'>
-              <Button
-                variant='ghost'
-                onClick={() => setActiveTab('visible')}
-                className={`rounded-none px-4 pb-2 ${
-                  activeTab === 'visible'
-                    ? 'border-b-2 border-primary text-primary'
-                    : 'text-muted-foreground'
-                }`}
-              >
-                Comentarios ({visibleComments.length})
-              </Button>
-              <Button
-                variant='ghost'
-                onClick={() => setActiveTab('reported')}
-                className={`flex items-center gap-2 rounded-none px-4 pb-2 ${
-                  activeTab === 'reported'
-                    ? 'border-b-2 border-destructive text-destructive'
-                    : 'text-muted-foreground'
-                }`}
-              >
-                <ShieldAlert className='h-4 w-4' />
-                Reportados ({reportedComments.length})
-              </Button>
-            </div>
-          </CardHeader>
-        </Card>
+        <div className='mt-12'>
+          <h2 className='text-xl font-semibold tracking-tight text-foreground'>Comentarios</h2>
 
-        <Card className='rounded-lg border border-slate-300 bg-white/95 shadow-sm backdrop-blur'>
-          <CardContent className='p-4 sm:p-5'>
           <form
             onSubmit={e => {
               e.preventDefault();
               onAddComment(new FormData(e.currentTarget));
             }}
             ref={formRef}
-            className='space-y-2'
+            className='mt-4'
           >
-            <Textarea
+            <label htmlFor='commentText' className='sr-only'>
+              Tu opinión
+            </label>
+            <textarea
+              id='commentText'
               name='commentText'
-              placeholder='Dejá tu opinión sobre la materia...'
+              placeholder='Contá cómo fue cursarla: carga, profesores, evaluaciones…'
               maxLength={COMMENT_MAX_LENGTH}
               minLength={COMMENT_MIN_LENGTH}
-              rows={3}
+              rows={4}
               disabled={isPending}
-              className='focus-visible:ring-1 focus-visible:ring-ring'
+              className='block w-full resize-y rounded-md border border-input bg-background px-3 py-2.5 text-[15px] leading-relaxed text-foreground placeholder:text-muted-foreground/80 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60'
             />
-            <div className='flex justify-between items-center'>
+            <div className='mt-3 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between'>
               <p className='text-xs text-muted-foreground'>
-                Solo podés comentar {COMMENTS_PER_SUBJECT_LIMIT} veces por materia
+                Podés comentar hasta {COMMENTS_PER_SUBJECT_LIMIT} veces por materia.
               </p>
-              <Button type='submit' disabled={isPending} className='gap-1'>
-                <Send className='h-4 w-4' /> Enviar
-              </Button>
+              <button
+                type='submit'
+                disabled={isPending}
+                className='inline-flex h-10 items-center justify-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60'
+              >
+                Publicar comentario
+              </button>
             </div>
           </form>
-          </CardContent>
-        </Card>
 
-        <div>
-            <div className='space-y-4 pb-8'>
-              {activeTab === 'visible' &&
-                (visibleComments.length > 0 ? (
-                  visibleComments.map(comment => (
+          <div className='mt-10 flex gap-6 border-b border-border'>
+            <button
+              type='button'
+              onClick={() => setActiveTab('visible')}
+              className={tabClass(activeTab === 'visible')}
+            >
+              Visibles <span className='tabular-nums text-muted-foreground'>{visibleComments.length}</span>
+            </button>
+            <button
+              type='button'
+              onClick={() => setActiveTab('reported')}
+              className={tabClass(activeTab === 'reported')}
+            >
+              Reportados <span className='tabular-nums text-muted-foreground'>{reportedComments.length}</span>
+            </button>
+          </div>
+
+          <ul className='divide-y divide-border'>
+            {activeTab === 'visible' &&
+              (visibleComments.length > 0 ? (
+                visibleComments.map(comment => (
+                  <li key={comment.id}>
                     <CommentCard
-                      key={comment.id}
                       comment={comment}
                       onLikeComment={onLikeComment}
                       onReportComment={onReportComment}
                       isReported={comment.userReported}
                       isOwnComment={isCommentFromCurrentUser(comment)}
                     />
-                  ))
-                ) : (
-                  <p className='text-center text-sm text-muted-foreground py-8'>
-                    Aún no hay comentarios. ¡Sé el primero en comentar!
-                  </p>
-                ))}
+                  </li>
+                ))
+              ) : (
+                <li className='py-12 text-center text-sm text-muted-foreground'>
+                  Todavía no hay comentarios. Podés ser el primero.
+                </li>
+              ))}
 
-              {activeTab === 'reported' &&
-                (reportedComments.length > 0 ? (
-                  reportedComments.map(comment => (
+            {activeTab === 'reported' &&
+              (reportedComments.length > 0 ? (
+                reportedComments.map(comment => (
+                  <li key={comment.id}>
                     <CommentCard
-                      key={comment.id}
                       comment={comment}
                       onLikeComment={onLikeComment}
                       onReportComment={onReportComment}
                       isReported={true}
                       isOwnComment={isCommentFromCurrentUser(comment)}
                     />
-                  ))
-                ) : (
-                  <p className='text-center text-sm text-muted-foreground py-8'>
-                    No hay comentarios reportados.
-                  </p>
-                ))}
-            </div>
+                  </li>
+                ))
+              ) : (
+                <li className='py-12 text-center text-sm text-muted-foreground'>
+                  No hay comentarios reportados.
+                </li>
+              ))}
+          </ul>
         </div>
       </section>
 
-      <aside className='space-y-3 lg:sticky lg:top-4 lg:self-start'>
-        <div className='rounded-lg border border-slate-300 bg-white/90 px-4 py-3 shadow-sm backdrop-blur'>
-          <h2 className='text-sm font-semibold text-slate-900'>
-            Otras electivas
-          </h2>
-        </div>
-
-        <div className='space-y-3'>
-          {recommendedSubjects.map(recommendation => (
-            <Link
-              key={recommendation.subject_id}
-              href={`/electivas/${recommendation.subject_id}`}
-              className='block rounded-lg'
-            >
-              <Card className='overflow-hidden rounded-lg border border-slate-300 bg-[#fffefa]/95 shadow-md ring-1 ring-white/60 transition-all duration-200 hover:border-slate-400 hover:shadow-lg'>
-                <CardHeader className='bg-gray-100/80 pb-4'>
-                  <CardTitle className='text-base font-semibold leading-snug tracking-tight text-gray-900'>
+      <aside className='lg:sticky lg:top-8 lg:self-start'>
+        <h2 className='border-b border-border pb-3 text-sm font-semibold text-foreground'>
+          Otras electivas
+        </h2>
+        {recommendedSubjects.length > 0 ? (
+          <ul className='divide-y divide-border'>
+            {recommendedSubjects.map(recommendation => (
+              <li key={recommendation.subject_id}>
+                <Link
+                  href={`/electivas/${recommendation.subject_id}`}
+                  className='group block py-3.5'
+                >
+                  <span className='block text-sm font-medium leading-snug text-foreground group-hover:underline group-hover:underline-offset-4'>
                     {recommendation.name}
-                  </CardTitle>
-                  <CardDescription className='mt-1'>
-                    Créditos:{' '}
-                    <span className='font-medium text-foreground/80'>
-                      {recommendation.credits}
-                    </span>
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className='pt-4'>
-                  <div className='space-y-1'>
-                    <div className='flex w-full items-baseline text-xs text-muted-foreground'>
-                      <span>Sección</span>
-                      <span className='mx-2 flex-1 border-b border-dotted border-gray-300' />
-                      <span className='font-medium text-foreground/80'>
-                        {recommendation.section}
-                      </span>
-                    </div>
-                    <div className='flex w-full items-baseline text-xs text-muted-foreground'>
-                      <span>Código</span>
-                      <span className='mx-2 flex-1 border-b border-dotted border-gray-300' />
-                      <span className='font-medium text-foreground/80'>
-                        {recommendation.subject_id}
-                      </span>
-                    </div>
-                  </div>
-                </CardContent>
-                <CardFooter className='border-t border-slate-300 bg-gray-50/70 p-3'>
-                  <div className='flex w-full items-center justify-between gap-3'>
-                    <div className='flex items-center gap-3'>
-                      <div className='flex items-center gap-1' title='Me gusta'>
-                        <ThumbsUp className='h-3.5 w-3.5 text-green-600' />
-                        <span className='text-xs text-gray-700'>
-                          {recommendation.likes}
-                        </span>
-                      </div>
-                      <div className='flex items-center gap-1' title='No me gusta'>
-                        <ThumbsDown className='h-3.5 w-3.5 text-red-600' />
-                        <span className='text-xs text-gray-700'>
-                          {recommendation.dislikes}
-                        </span>
-                      </div>
-                      <div className='flex items-center gap-1' title='Comentarios'>
-                        <MessageCircle className='h-3.5 w-3.5 text-sky-600' />
-                        <span className='text-xs text-gray-700'>
-                          {recommendation.commentCount}
-                        </span>
-                      </div>
-                    </div>
-                    <div className='text-[11px] font-semibold text-gray-600'>
-                      {recommendation.totalVotes > 0
-                        ? `${recommendation.aprobacion}%`
-                        : '-'}
-                    </div>
-                  </div>
-                </CardFooter>
-              </Card>
-            </Link>
-          ))}
-        </div>
+                  </span>
+                  <span className='mt-1 block text-xs tabular-nums text-muted-foreground'>
+                    {recommendation.subject_id}
+                    <span className='mx-1.5'>·</span>
+                    {recommendation.totalVotes > 0
+                      ? `${recommendation.aprobacion}% aprobación`
+                      : 'Sin votos'}
+                    <span className='mx-1.5'>·</span>
+                    {recommendation.commentCount}{' '}
+                    {recommendation.commentCount === 1 ? 'comentario' : 'comentarios'}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className='py-4 text-sm text-muted-foreground'>Nada para mostrar por ahora.</p>
+        )}
       </aside>
     </div>
   );

@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import FingerprintJS from '@fingerprintjs/fingerprintjs';
-import { Loader2 } from 'lucide-react';
 
 interface BlockCheckWrapperProps {
   children: React.ReactNode;
@@ -64,10 +63,10 @@ export default function BlockCheckWrapper({ children }: BlockCheckWrapperProps) 
   // Show loading while checking
   if (isChecking) {
     return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="h-10 w-10 animate-spin text-gray-900" />
-          <p className="text-gray-600 text-base">Cargando...</p>
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="flex items-center gap-3 text-sm text-muted-foreground">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-border border-t-foreground" aria-hidden="true" />
+          Cargando
         </div>
       </div>
     );

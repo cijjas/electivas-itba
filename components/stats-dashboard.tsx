@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import {
   Table,
   TableBody,
@@ -8,8 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
-import { Trophy } from 'lucide-react';
+import { Approval } from './approval';
 import {
   ScatterChart,
   Scatter,
@@ -51,65 +51,124 @@ export function StatsDashboard({ subjects }: StatsDashboardProps) {
   const chartData = subjectsWithMetrics.filter(s => s.totalVotes > 0);
 
   return (
-    <div className='space-y-12 mt-8'>
+    <div className='space-y-16'>
+      <section>
+        <h2 className='text-xl font-semibold tracking-tight text-foreground'>
+          Ranking global
+        </h2>
+        <p className='mt-1 text-sm text-muted-foreground'>
+          Electivas con al menos un voto, ordenadas por aprobación y cantidad de votos.
+        </p>
 
-      {/* Chart Section */}
-      <div>
-        <div className='text-center mb-6'>
-          <h2 className='text-3xl font-bold text-gray-800 mb-2'>
-            Likes vs Dislikes
-          </h2>
-          <p className='text-muted-foreground'>
-            Distribución de opiniones (escala raíz cuadrada para visualizar mejor las diferencias)
-          </p>
+        <div className='mt-6 overflow-x-auto'>
+          <Table className='min-w-[640px]'>
+            <TableHeader>
+              <TableRow className='border-border hover:bg-transparent'>
+                <TableHead className='h-9 w-12 px-0 text-xs font-medium'>#</TableHead>
+                <TableHead className='h-9 px-0 text-xs font-medium'>Electiva</TableHead>
+                <TableHead className='h-9 w-[180px] text-xs font-medium'>Aprobación</TableHead>
+                <TableHead className='h-9 text-right text-xs font-medium'>A favor</TableHead>
+                <TableHead className='h-9 text-right text-xs font-medium'>En contra</TableHead>
+                <TableHead className='h-9 pr-0 text-right text-xs font-medium'>Comentarios</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {globalRanking.map((subject, index) => (
+                <TableRow key={subject.subject_id} className='border-border hover:bg-muted/50'>
+                  <TableCell className='px-0 py-3 tabular-nums text-muted-foreground'>
+                    {index + 1}
+                  </TableCell>
+                  <TableCell className='px-0 py-3'>
+                    <Link
+                      href={`/electivas/${subject.subject_id}`}
+                      className='font-medium text-foreground hover:underline hover:underline-offset-4'
+                    >
+                      {subject.name}
+                    </Link>
+                    <div className='text-xs tabular-nums text-muted-foreground'>
+                      {subject.subject_id}
+                    </div>
+                  </TableCell>
+                  <TableCell className='py-3'>
+                    <Approval
+                      aprobacion={subject.aprobacion}
+                      totalVotes={subject.totalVotes}
+                    />
+                  </TableCell>
+                  <TableCell className='py-3 text-right tabular-nums'>
+                    {subject.likes}
+                  </TableCell>
+                  <TableCell className='py-3 text-right tabular-nums'>
+                    {subject.dislikes}
+                  </TableCell>
+                  <TableCell className='py-3 pr-0 text-right tabular-nums'>
+                    {subject.commentCount}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
+      </section>
 
-        <div className="h-[400px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <ScatterChart
-              margin={{
-                top: 20,
-                right: 20,
-                bottom: 20,
-                left: 20,
-              }}
-            >
-              <CartesianGrid strokeDasharray="3 3" opacity={0.5} />
+      <section>
+        <h2 className='text-xl font-semibold tracking-tight text-foreground'>
+          Votos a favor y en contra
+        </h2>
+        <p className='mt-1 text-sm text-muted-foreground'>
+          Cada punto es una electiva. Ejes en escala de raíz cuadrada para
+          separar mejor las materias con pocos votos.
+        </p>
+
+        <div className='mt-6 h-[420px] w-full'>
+          <ResponsiveContainer width='100%' height='100%'>
+            <ScatterChart margin={{ top: 10, right: 10, bottom: 30, left: 10 }}>
+              <CartesianGrid stroke='#e2e4e9' />
               <XAxis
-                type="number"
-                dataKey="dislikes"
-                name="Dislikes"
-                scale="sqrt"
+                type='number'
+                dataKey='dislikes'
+                name='En contra'
+                scale='sqrt'
                 domain={['auto', 'auto']}
                 tickLine={false}
-                axisLine={false}
+                axisLine={{ stroke: '#c9cdd4' }}
+                tick={{ fill: '#5b6270', fontSize: 12 }}
               >
-                <Label value="Dislikes" offset={-10} position="insideBottom" style={{ fill: '#666' }} />
+                <Label
+                  value='En contra'
+                  offset={-18}
+                  position='insideBottom'
+                  style={{ fill: '#5b6270', fontSize: 12 }}
+                />
               </XAxis>
               <YAxis
-                type="number"
-                dataKey="likes"
-                name="Likes"
-                scale="sqrt"
+                type='number'
+                dataKey='likes'
+                name='A favor'
+                scale='sqrt'
                 domain={['auto', 'auto']}
                 tickLine={false}
-                axisLine={false}
+                axisLine={{ stroke: '#c9cdd4' }}
+                tick={{ fill: '#5b6270', fontSize: 12 }}
               >
-                <Label value="Likes" angle={-90} position="insideLeft" style={{ fill: '#666' }} />
+                <Label
+                  value='A favor'
+                  angle={-90}
+                  position='insideLeft'
+                  style={{ fill: '#5b6270', fontSize: 12, textAnchor: 'middle' }}
+                />
               </YAxis>
               <Tooltip
-                cursor={{ strokeDasharray: '3 3' }}
+                cursor={{ stroke: '#c9cdd4' }}
                 content={({ active, payload }) => {
                   if (active && payload && payload.length) {
                     const data = payload[0].payload;
                     return (
-                      <div className="bg-white/95 backdrop-blur border shadow-xl p-3 rounded-lg text-sm z-50">
-                        <p className="font-bold mb-1 text-base">{data.name}</p>
-                        <div className="flex gap-4">
-                          <p className="text-green-600 font-medium">Likes: {data.likes}</p>
-                          <p className="text-red-600 font-medium">Dislikes: {data.dislikes}</p>
-                        </div>
-                        <p className="text-gray-500 text-xs mt-2 border-t pt-1">Total Votos: {data.totalVotes}</p>
+                      <div className='rounded-md border border-border bg-background px-3 py-2 text-sm shadow-sm'>
+                        <p className='font-medium text-foreground'>{data.name}</p>
+                        <p className='mt-1 tabular-nums text-muted-foreground'>
+                          {data.likes} a favor · {data.dislikes} en contra
+                        </p>
                       </div>
                     );
                   }
@@ -117,99 +176,15 @@ export function StatsDashboard({ subjects }: StatsDashboardProps) {
                 }}
               />
               <Scatter
-                name="Electivas"
+                name='Electivas'
                 data={chartData}
-                fill="#3b82f6"
-                fillOpacity={0.8}
-                stroke="#2563eb"
-                strokeWidth={1}
+                fill='#1e3f8a'
+                fillOpacity={0.75}
               />
             </ScatterChart>
           </ResponsiveContainer>
         </div>
-      </div>
-
-      {/* Table Section */}
-      <div>
-        <div className='text-center mb-6'>
-          <h2 className='text-3xl font-bold text-gray-800 mb-2'>
-            Ranking Global
-          </h2>
-          <p className='text-muted-foreground'>
-            Todas las electivas ordenadas por aprobación y cantidad de votos
-          </p>
-        </div>
-
-        <div className='rounded-md border'>
-          <Table>
-            <TableHeader className='bg-gray-50'>
-              <TableRow>
-                <TableHead className='w-16'>Posición</TableHead>
-                <TableHead>Electiva</TableHead>
-                <TableHead className='text-center'>Aprobación</TableHead>
-                <TableHead className='text-center'>Likes</TableHead>
-                <TableHead className='text-center'>Dislikes</TableHead>
-                <TableHead className='text-center'>Comentarios</TableHead>
-                <TableHead className='text-center'>Total Votos</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {globalRanking.map((subject, index) => {
-                const approvalColor =
-                  subject.aprobacion >= 80
-                    ? 'bg-green-100 text-green-800'
-                    : subject.aprobacion >= 60
-                      ? 'bg-blue-100 text-blue-800'
-                      : subject.aprobacion >= 40
-                        ? 'bg-yellow-100 text-yellow-800'
-                        : 'bg-red-100 text-red-800';
-
-                return (
-                  <TableRow key={subject.subject_id}>
-                    <TableCell className='font-medium'>
-                      {index === 0 && (
-                        <Trophy className='h-4 w-4 inline mr-1 text-yellow-500' />
-                      )}
-                      {index === 1 && (
-                        <Trophy className='h-4 w-4 inline mr-1 text-gray-400' />
-                      )}
-                      {index === 2 && (
-                        <Trophy className='h-4 w-4 inline mr-1 text-amber-600' />
-                      )}
-                      {index + 1}
-                    </TableCell>
-                    <TableCell className='font-medium'>
-                      {subject.name}
-                      <div className='text-xs text-muted-foreground'>
-                        {subject.subject_id}
-                      </div>
-                    </TableCell>
-                    <TableCell className='text-center'>
-                      <Badge className={approvalColor}>
-                        {subject.aprobacion}%
-                      </Badge>
-                    </TableCell>
-                    <TableCell className='text-center text-green-600'>
-                      {subject.likes}
-                    </TableCell>
-                    <TableCell className='text-center text-red-600'>
-                      {subject.dislikes}
-                    </TableCell>
-                    <TableCell className='text-center text-blue-600'>
-                      {subject.commentCount}
-                    </TableCell>
-                    <TableCell className='text-center font-semibold'>
-                      {subject.totalVotes}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
+      </section>
     </div>
   );
 }
-
-

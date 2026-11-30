@@ -2,33 +2,8 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-    CardDescription,
-    CardFooter,
-} from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import {
-    ThumbsUp,
-    ThumbsDown,
-    MessageCircle,
-    Search,
-    AlertTriangle,
-    ArrowUpDown,
-    Filter,
-} from 'lucide-react';
+import { Approval } from './approval';
+import { NativeSelect } from './native-select';
 import type { Subject } from '@/lib/types';
 
 // Extend the base Subject type with the stats we calculate in the server component
@@ -113,164 +88,123 @@ export function ElectivesList({ subjects }: ElectivesListProps) {
     const subjectsGrid = useMemo(() => {
         if (filteredAndSortedSubjects.length === 0) {
             return (
-                <div className='text-center py-16'>
-                    <p className='text-xl text-muted-foreground'>
-                        No se encontraron materias electivas que coincidan con tu búsqueda.
-                    </p>
-                </div>
+                <p className='border-t border-border py-16 text-center text-muted-foreground'>
+                    No se encontraron electivas que coincidan con tu búsqueda.
+                </p>
             );
         }
 
         return (
-            <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8'>
-                {filteredAndSortedSubjects.map((subject) => (
-                    <Link
-                        href={`/electivas/${subject.subject_id}`}
-                        key={subject.subject_id}
-                        passHref
-                        legacyBehavior
-                    >
-                        <a className='block rounded-lg'>
-                            <Card
-                                className={`h-full flex flex-col justify-between rounded-lg overflow-hidden border border-slate-300 bg-[#fffefa]/95 shadow-md ring-1 ring-white/60 transition-all duration-200 hover:border-slate-400 hover:shadow-lg ${subject.isHistorical ? 'opacity-75 bg-slate-50/95' : ''
-                                    }`}
+            <div>
+                <div className='hidden grid-cols-[minmax(0,1fr)_88px_180px_110px] gap-8 border-b border-border pb-2 text-xs font-medium text-muted-foreground md:grid'>
+                    <span>Materia</span>
+                    <span className='text-right'>Créditos</span>
+                    <span>Aprobación</span>
+                    <span className='text-right'>Comentarios</span>
+                </div>
+                <ul className='divide-y divide-border border-b border-border md:border-b'>
+                    {filteredAndSortedSubjects.map((subject) => (
+                        <li key={subject.subject_id}>
+                            <Link
+                                href={`/electivas/${subject.subject_id}`}
+                                className={`group grid grid-cols-1 gap-3 py-4 transition-colors hover:bg-muted/50 md:grid-cols-[minmax(0,1fr)_88px_180px_110px] md:items-center md:gap-8 md:px-0 ${subject.isHistorical ? 'text-muted-foreground' : ''}`}
                             >
-                                <div>
-                                    <CardHeader className={`${subject.isHistorical ? 'bg-slate-200/50' : 'bg-gray-100/80'} pb-4`}>
-                                        <div className='flex justify-between items-start gap-2'>
-                                            <CardTitle className='text-xl font-semibold tracking-tight text-gray-900 leading-snug'>
-                                                {subject.name}
-                                            </CardTitle>
-                                            {subject.isHistorical && (
-                                                <Badge variant="secondary" className="bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200 shrink-0">
-                                                    Histórica
-                                                </Badge>
-                                            )}
-                                        </div>
-                                        <CardDescription className="mt-1">
-                                            Créditos: <span className="font-medium text-foreground/80">{subject.credits}</span>
-                                        </CardDescription>
-                                    </CardHeader>
-                                    <CardContent className='pt-6'>
-                                        <div className="space-y-1">
-                                            <div className='text-sm text-muted-foreground flex items-baseline w-full'>
-                                                <span>Sección</span>
-                                                <span className="flex-1 border-b border-dotted border-gray-300 mx-2"></span>
-                                                <span className="font-medium text-foreground/80">{subject.section}</span>
-                                            </div>
-                                            <div className='text-sm text-muted-foreground flex items-baseline w-full'>
-                                                <span>Código</span>
-                                                <span className="flex-1 border-b border-dotted border-gray-300 mx-2"></span>
-                                                <span className="font-medium text-foreground/80">{subject.subject_id}</span>
-                                            </div>
-                                        </div>
-                                    </CardContent>
-                                </div>
-                                <CardFooter className='flex flex-col gap-3 bg-gray-50/70 p-4 border-t border-slate-300'>
-                                    <div className='flex items-center justify-between w-full'>
-                                        <div className='flex gap-4'>
-                                            <div
-                                                className='flex items-center gap-1.5 min-w-[3rem]'
-                                                title='Me gusta'
-                                            >
-                                                <ThumbsUp className='h-4 w-4 text-green-600' />
-                                                <span className='font-normal text-gray-700'>{subject.likes}</span>
-                                            </div>
-                                            <div
-                                                className='flex items-center gap-1.5 min-w-[3rem]'
-                                                title='No me gusta'
-                                            >
-                                                <ThumbsDown className='h-4 w-4 text-red-600' />
-                                                <span className='font-normal text-gray-700'>
-                                                    {subject.dislikes}
-                                                </span>
-                                            </div>
-                                            <div
-                                                className='flex items-center gap-1.5 min-w-[3rem]'
-                                                title='Comentarios'
-                                            >
-                                                <MessageCircle className='h-4 w-4 text-sky-600' />
-                                                <span className='font-normal text-gray-700'>
-                                                    {subject.commentCount}
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        <div className='text-xs font-semibold px-2 py-1  text-gray-600'>
-                                            {subject.totalVotes > 0
-                                                ? `${subject.aprobacion}% aprobación`
-                                                : '-'}
-                                        </div>
+                                <div className='min-w-0'>
+                                    <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+                                        <span className={`font-medium leading-snug group-hover:underline group-hover:underline-offset-4 ${subject.isHistorical ? 'text-foreground/70' : 'text-foreground'}`}>
+                                            {subject.name}
+                                        </span>
+                                        {subject.isHistorical && (
+                                            <span className='rounded border border-border px-1.5 py-px text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+                                                Histórica
+                                            </span>
+                                        )}
                                     </div>
-                                </CardFooter>
-                            </Card>
-                        </a>
-                    </Link>
-                ))}
+                                    <div className='mt-1 text-sm tabular-nums text-muted-foreground'>
+                                        {subject.subject_id}
+                                        <span className='md:hidden'>
+                                            <span className='mx-1.5'>·</span>
+                                            {subject.credits} créditos
+                                            <span className='mx-1.5'>·</span>
+                                            {subject.commentCount} {subject.commentCount === 1 ? 'comentario' : 'comentarios'}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className='hidden text-right text-sm tabular-nums text-foreground md:block'>
+                                    {subject.credits}
+                                </div>
+                                <div className='max-w-[220px] md:max-w-none'>
+                                    <Approval aprobacion={subject.aprobacion} totalVotes={subject.totalVotes} />
+                                </div>
+                                <div className='hidden text-right text-sm tabular-nums text-foreground md:block'>
+                                    {subject.commentCount}
+                                </div>
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
             </div>
         );
     }, [filteredAndSortedSubjects]);
 
     return (
-        <div className='space-y-6'>
-            <div className='flex flex-col md:flex-row gap-4'>
-                <div className='relative flex-1'>
-                    <Search className='absolute left-3 top-2.5 h-4 w-4 text-muted-foreground' />
-                    <Input
-                        placeholder='Buscar por nombre o código (ej. 81.01)...'
-                        className='pl-10'
+        <div className='space-y-8'>
+            <div className='flex flex-col gap-4 md:flex-row md:items-end'>
+                <label className='flex flex-1 flex-col gap-1.5' htmlFor='search'>
+                    <span className='text-xs font-medium text-muted-foreground'>Buscar</span>
+                    <input
+                        id='search'
+                        type='search'
+                        placeholder='Nombre o código, por ejemplo 81.01'
+                        className='h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/80 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30'
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
-                </div>
+                </label>
                 {hasAnyHistorical && (
-                    <div className='w-full md:w-[200px]'>
-                        <Select value={filterStatus} onValueChange={(val) => setFilterStatus(val as FilterOption)}>
-                            <SelectTrigger>
-                                <div className='flex items-center gap-2'>
-                                    <Filter className='h-4 w-4' />
-                                    <SelectValue placeholder='Filtrar...' />
-                                </div>
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value='all'>Todas</SelectItem>
-                                <SelectItem value='active'>Actuales</SelectItem>
-                                <SelectItem value='historical'>Históricas</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
+                    <NativeSelect
+                        id='filter'
+                        label='Mostrar'
+                        className='w-full md:w-[180px]'
+                        value={filterStatus}
+                        onChange={(e) => setFilterStatus(e.target.value as FilterOption)}
+                    >
+                        <option value='active'>Actuales</option>
+                        <option value='historical'>Históricas</option>
+                        <option value='all'>Todas</option>
+                    </NativeSelect>
                 )}
-                <div className='w-full md:w-[240px]'>
-                    <Select value={sortBy} onValueChange={(val) => setSortBy(val as SortOption)}>
-                        <SelectTrigger>
-                            <div className='flex items-center gap-2'>
-                                <ArrowUpDown className='h-4 w-4' />
-                                <SelectValue placeholder='Ordenar por...' />
-                            </div>
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value='alpha'>Alfabéticamente</SelectItem>
-                            <SelectItem value='likes'>Más Likes</SelectItem>
-                            <SelectItem value='dislikes'>Más Dislikes</SelectItem>
-                            <SelectItem value='comments'>Más Comentarios</SelectItem>
-                            <SelectItem value='credits_high'>Más Créditos</SelectItem>
-                            <SelectItem value='credits_low'>Menos Créditos</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
+                <NativeSelect
+                    id='sort'
+                    label='Ordenar por'
+                    className='w-full md:w-[220px]'
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as SortOption)}
+                >
+                    <option value='comments'>Más comentarios</option>
+                    <option value='likes'>Más votos a favor</option>
+                    <option value='dislikes'>Más votos en contra</option>
+                    <option value='alpha'>Alfabético</option>
+                    <option value='credits_high'>Más créditos</option>
+                    <option value='credits_low'>Menos créditos</option>
+                </NativeSelect>
             </div>
 
             {hasHistoricalInView && (
-                <Alert variant='default' className='bg-yellow-50 border-yellow-200 text-yellow-900'>
-                    <AlertTriangle className='h-4 w-4 text-yellow-600' />
-                    <AlertTitle className='ml-2 font-medium'>Atención</AlertTitle>
-                    <AlertDescription className='ml-2 text-yellow-800'>
-                        Las materias marcadas como <Badge variant="outline" className="mx-1 border-yellow-600 text-yellow-800 bg-yellow-100 text-[10px] h-5 px-1">Histórica</Badge> probablemente no se dicten el próximo cuatrimestre (no figuran en la API oficial actual del CEITBA).
-                    </AlertDescription>
-                </Alert>
+                <p className='rounded-md border border-border bg-muted/60 px-4 py-3 text-sm leading-relaxed text-foreground/85'>
+                    Las materias marcadas como históricas probablemente no se
+                    dicten el próximo cuatrimestre: no figuran en la API actual
+                    del CEITBA.
+                </p>
             )}
 
-            {subjectsGrid}
+            <div>
+                <p className='mb-3 text-sm tabular-nums text-muted-foreground'>
+                    {filteredAndSortedSubjects.length}{' '}
+                    {filteredAndSortedSubjects.length === 1 ? 'electiva' : 'electivas'}
+                </p>
+                {subjectsGrid}
+            </div>
         </div>
     );
 }

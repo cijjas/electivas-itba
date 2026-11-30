@@ -9,9 +9,8 @@ import {
   hasIpVoted,
 } from '@/lib/kv';
 import SubjectDetailsClient from '@/components/subject-details-client';
-import { ArrowLeft } from 'lucide-react';
+import { SiteFooter, SiteHeader } from '@/components/site-chrome';
 import Link from 'next/link';
-import { Button } from '@/components/ui/button';
 import { cookies, headers } from 'next/headers';
 import { isIpBlocked, isFingerprintBlocked } from '@/lib/admin-utils';
 import { redirect } from 'next/navigation';
@@ -70,16 +69,20 @@ export default async function SubjectPage(props: SubjectPageProps) {
 
   if (!subject) {
     return (
-      <div className='container mx-auto p-4 text-center'>
-        <h1 className='text-2xl font-bold mb-4'>Materia no encontrada</h1>
-        <Link href='/' legacyBehavior>
-          <Button
-            variant='outline'
-            className='bg-primary text-primary-foreground'
+      <div className='min-h-screen bg-background'>
+        <SiteHeader />
+        <main className='mx-auto max-w-6xl px-4 py-16 sm:px-6'>
+          <h1 className='text-2xl font-semibold tracking-tight'>Materia no encontrada</h1>
+          <p className='mt-2 text-muted-foreground'>
+            No hay ninguna electiva con el código {subjectId}.
+          </p>
+          <Link
+            href='/'
+            className='mt-6 inline-block text-sm font-medium text-primary underline underline-offset-4'
           >
-            <ArrowLeft className='mr-2 h-4 w-4' /> Volver a Electivas
-          </Button>
-        </Link>
+            Volver al listado de electivas
+          </Link>
+        </main>
       </div>
     );
   }
@@ -126,16 +129,16 @@ export default async function SubjectPage(props: SubjectPageProps) {
 
   return (
     <BlockCheckWrapper>
-      <div className='dotted-canvas min-h-screen'>
-        <div className='container mx-auto p-4'>
-        <Link href='/' legacyBehavior>
-          <Button
-            variant='ghost'
-            className='mb-6 bg-white/75 text-muted-foreground shadow-sm backdrop-blur hover:bg-white hover:text-accent-foreground'
-          >
-            <ArrowLeft className='mr-2 h-4 w-4' /> Volver a Electivas
-          </Button>
-        </Link>
+      <div className='min-h-screen bg-background'>
+        <SiteHeader />
+        <main className='mx-auto max-w-6xl px-4 pt-8 sm:px-6 sm:pt-10'>
+          <nav className='mb-8 text-sm text-muted-foreground' aria-label='Ruta'>
+            <Link href='/' className='hover:text-foreground hover:underline hover:underline-offset-4'>
+              Electivas
+            </Link>
+            <span className='mx-2'>/</span>
+            <span className='tabular-nums text-foreground'>{subject.subject_id}</span>
+          </nav>
         <SubjectDetailsClient
           subject={subject}
           initialLikes={likes}
@@ -150,7 +153,8 @@ export default async function SubjectPage(props: SubjectPageProps) {
             fingerprint,
           }}
         />
-        </div>
+        </main>
+        <SiteFooter />
       </div>
     </BlockCheckWrapper>
   );

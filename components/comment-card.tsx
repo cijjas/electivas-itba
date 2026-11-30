@@ -2,9 +2,8 @@
 
 import type { Comment } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { Flag, ThumbsUp, ShieldAlert } from 'lucide-react';
 import { useTransition, useState } from 'react';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 
 interface CommentCardProps {
   comment: Comment & { userLiked?: boolean; userReported?: boolean };
@@ -78,86 +77,77 @@ export default function CommentCard({
 
   return (
     <>
-      <div
-        className={`flex w-full ${isOwnComment ? 'justify-end' : 'justify-start'}`}
-      >
-        <div
-          className={`w-full rounded-lg border px-4 py-4 shadow-md ring-1 ring-white/60 transition-colors sm:px-5 ${
-            showReportedState
-              ? 'border-red-200 bg-red-50/95 text-red-950'
-              : isOwnComment
-                ? 'max-w-[92%] border-emerald-200 bg-emerald-50/95 text-slate-950'
-                : 'border-slate-300 bg-[#fffefa]/95 text-slate-950'
+      <article className='py-5'>
+        <div className='mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground'>
+          <time
+            dateTime={new Date(comment.timestamp).toISOString()}
+            suppressHydrationWarning
+          >
+            {relativeTime}
+          </time>
+          {isOwnComment && !showReportedState && (
+            <>
+              <span>·</span>
+              <span className='font-medium text-primary'>Tu comentario</span>
+            </>
+          )}
+          {showReportedState && (
+            <>
+              <span>·</span>
+              <span className='font-medium text-negative'>Reportado</span>
+            </>
+          )}
+        </div>
+
+        <p
+          className={`whitespace-pre-wrap break-words text-[15px] leading-7 ${
+            showReportedState ? 'text-muted-foreground' : 'text-foreground'
           }`}
         >
-          {isOwnComment && !showReportedState && (
-            <div className='mb-2 text-right text-xs font-medium text-emerald-700'>
-              Tu comentario
-            </div>
-          )}
+          {comment.text}
+        </p>
 
-          <p className='whitespace-pre-wrap break-words text-[15px] leading-7 text-slate-900'>
-            {comment.text}
-          </p>
+        <div className='mt-3 flex items-center gap-4 text-xs'>
+          <button
+            type='button'
+            onClick={handleLike}
+            disabled={isPending || isReported}
+            aria-pressed={!!comment.userLiked}
+            className={`rounded-sm font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+              comment.userLiked ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {comment.userLiked ? 'Te resultó útil' : 'Útil'} · {comment.likes}
+          </button>
 
-          <div className='mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-slate-300 pt-3 text-xs text-muted-foreground'>
-            <time
-              dateTime={new Date(comment.timestamp).toISOString()}
-              suppressHydrationWarning
+          {!showReportedState && (
+            <button
+              type='button'
+              onClick={() => setShowConfirm(true)}
+              disabled={isPending}
+              className='rounded-sm text-muted-foreground transition-colors hover:text-negative disabled:opacity-60'
             >
-              {relativeTime}
-            </time>
-
-            <div className='ml-auto flex items-center gap-1'>
-              <Button
-                variant='ghost'
-                size='sm'
-                onClick={handleLike}
-                disabled={isPending || isReported}
-                aria-label='Me gusta este comentario'
-                className={`h-7 px-2 text-xs transition-colors ${
-                  comment.userLiked ? 'text-primary' : ''
-                } ${isReported ? 'cursor-not-allowed text-muted-foreground' : ''}`}
-              >
-                <ThumbsUp className='mr-1 h-4 w-4' />
-                {comment.likes}
-              </Button>
-
-              {!showReportedState ? (
-                <Button
-                  variant='ghost'
-                  size='sm'
-                  onClick={() => setShowConfirm(true)}
-                  disabled={isPending}
-                  aria-label='Reportar comentario'
-                  className='h-7 px-2 text-xs text-muted-foreground transition-colors hover:text-red-600'
-                >
-                  <Flag className='mr-1 h-4 w-4' />
-                  Reportar
-                </Button>
-              ) : (
-                <div className='flex items-center gap-1 text-red-500'>
-                  <ShieldAlert className='h-4 w-4' />
-                  <span>Reportado</span>
-                </div>
-              )}
-            </div>
-          </div>
+              Reportar
+            </button>
+          )}
         </div>
-      </div>
+      </article>
 
       {showConfirm && (
         <Dialog open={showConfirm} onOpenChange={setShowConfirm}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Confirmar reporte</DialogTitle>
+              <DialogTitle>Reportar comentario</DialogTitle>
+              <DialogDescription>
+                Si suficientes personas lo reportan, el comentario se oculta.
+              </DialogDescription>
             </DialogHeader>
-            <DialogFooter className="flex justify-center gap-4">
-              <Button variant="ghost" onClick={() => setShowConfirm(false)}>
+            <DialogFooter className="gap-2">
+              <Button variant="outline" onClick={() => setShowConfirm(false)}>
                 Cancelar
               </Button>
               <Button variant="destructive" onClick={confirmReport}>
-                Confirmar
+                Reportar
               </Button>
             </DialogFooter>
           </DialogContent>

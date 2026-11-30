@@ -10,7 +10,12 @@ const config: Config = {
   ],
   theme: {
   	extend: {
+  		fontFamily: {
+  			sans: ['var(--font-sans)', 'system-ui', 'sans-serif']
+  		},
   		colors: {
+  			positive: 'hsl(var(--positive))',
+  			negative: 'hsl(var(--negative))',
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {
